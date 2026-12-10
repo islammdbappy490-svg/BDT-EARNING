@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
     const match = /^Bearer\s+(.+)$/i.exec(authHeader);
     if (!match) return res.status(401).json({ error: 'Authentication required' });
     const ymid = String((req.query || {}).ymid || '');
-    if (!/^[A-Za-z0-9_.-]{8,180}$/.test(ymid)) return res.status(400).json({ error: 'Invalid ymid' });
+    if (!/^[A-Za-z0-9_-]{8,180}$/.test(ymid)) return res.status(400).json({ error: 'Invalid ymid' });
     const fb = getAdmin();
     const decoded = await fb.auth().verifyIdToken(match[1]);
     const identity = /^tg_(\d+)_/.exec(ymid);
