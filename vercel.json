@@ -1,3 +1,4 @@
+
 {
   "rewrites": [
     {
@@ -32,10 +33,5 @@
         }
       ]
     }
-  ],
-  "functions": {
-    "api/telegram-auth.js": {
-      "runtime": "nodejs20.x"
-    }
-  }
+  ]
 }
