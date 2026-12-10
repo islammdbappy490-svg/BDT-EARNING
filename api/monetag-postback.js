@@ -35,7 +35,8 @@ module.exports = async function handler(req, res) {
     const ymid = String(q.ymid || '');
     const telegramId = String(q.telegram_id || '');
     const requestVar = String(q.request_var || '');
-    if (!/^[A-Za-z0-9_.-]{8,180}$/.test(ymid) || !/^\d{5,20}$/.test(telegramId)) return skip(res, 'Ignored: invalid identity', q);
+    // '.' is not allowed in Firebase keys, so it is excluded here.
+    if (!/^[A-Za-z0-9_-]{8,180}$/.test(ymid) || !/^\d{5,20}$/.test(telegramId)) return skip(res, 'Ignored: invalid identity', q);
     if (!ymid.startsWith('tg_' + telegramId + '_')) return skip(res, 'Ignored: identity mismatch', q);
 
     const slotMatch = /^ad_slot_([0-3])$/.exec(requestVar);
@@ -74,7 +75,10 @@ module.exports = async function handler(req, res) {
     const userRef = db.ref('users/' + uid);
     let newUser = null;
     const tx = await userRef.transaction((user) => {
-      if (!user || user.banned === true) return;
+      // First run uses an empty local cache (null). Return it unchanged so
+      // Firebase fetches the real server value and runs this function again.
+      if (user === null) return user;
+      if (user.banned === true) return; // genuine abort
       user.monetagClaims = user.monetagClaims || {};
       if (user.monetagClaims[ymid]) return;
       if (isDailyBonus) {
@@ -98,8 +102,8 @@ module.exports = async function handler(req, res) {
 
     // A retry for an already-granted ymid is still allowed to repair leaderboard/count mirrors.
     const savedClaim = tx.snapshot.child('monetagClaims/' + ymid).val();
-    if (!tx.committed && (!savedClaim || savedClaim.status !== 'granted')) {
-      return skip(res, 'OK: not eligible', q);
+    if (!savedClaim || savedClaim.status !== 'granted') {
+      return skip(res, 'OK: not eligible (banned, duplicate, limit or missing user)', q);
     }
     if (!newUser) newUser = {
       name: tx.snapshot.child('name').val() || 'User',
