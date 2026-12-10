@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>BDT EARNING</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-database-compat.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src='//libtl.com/sdk.js' data-zone='12463113' data-sdk='show_12463113'></script>
+  <link rel="stylesheet" href="user.css">
+</head>
+<body>
+
+  <div id="fatal" class="fatal"></div>
+
+  <!-- Loader -->
+  <div id="loader" class="loader-overlay">
+    <div class="loader-bg-orb orb1"></div><div class="loader-bg-orb orb2"></div><div class="loader-bg-orb orb3"></div>
+    <div class="loader-card">
+      <div class="loader-core"><div class="core-spin"></div><div class="core-spin2"></div><div class="core-ring"></div><div class="core-logo"><i class="fas fa-bolt"></i></div></div>
+      <div class="loader-title">Loading...</div>
+      <div class="loader-sub">আপনার ডেটা প্রস্তুত হচ্ছে… একটু অপেক্ষা করুন</div>
+      <div class="loader-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Alert</div>
+
+  <!-- Login / Register -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo"><i class="fas fa-bolt"></i></div>
+      <div class="auth-title">BDT EARNING</div>
+      <div class="auth-tabs">
+        <div id="tabLogin" class="active" onclick="setAuthMode('login')">লগইন</div>
+        <div id="tabReg" onclick="setAuthMode('register')">রেজিস্ট্রেশন</div>
+      </div>
+      <div class="input-group" id="g-name" style="display:none"><input type="text" id="a-name" maxlength="40" placeholder="আপনার নাম"></div>
+      <div class="input-group"><input type="email" id="a-email" autocomplete="email" placeholder="ইমেইল"></div>
+      <div class="input-group"><input type="password" id="a-pass" autocomplete="current-password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"></div>
+      <div class="input-group" id="g-ref" style="display:none"><input type="text" id="a-ref" placeholder="রেফারেল কোড (ঐচ্ছিক)"></div>
+      <div id="authErr" class="auth-err"></div>
+      <button id="authBtn" class="btn-main" onclick="submitAuth()">লগইন করুন</button>
+      <div class="auth-sub" style="margin-top:14px;margin-bottom:0;cursor:pointer" onclick="forgotPassword()">পাসওয়ার্ড ভুলে গেছেন?</div>
+    </div>
+  </div>
+
+  <!-- Banned -->
+  <div id="bannedBox" class="banned-box">
+    <i class="fas fa-ban" style="font-size:3rem;color:#ff4757"></i>
+    <h2>অ্যাকাউন্ট নিষিদ্ধ</h2>
+    <p style="opacity:.8">আপনার অ্যাকাউন্ট অ্যাডমিন দ্বারা নিষিদ্ধ করা হয়েছে। সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।</p>
+    <button class="btn-main" onclick="doLogout()">লগআউট</button>
+  </div>
+
+  <!-- Ad simulation (Demo) -->
+  <div id="adSim" class="ad-sim">
+    <div><i class="fas fa-play-circle" style="font-size:2.5rem"></i></div>
+    <div>ডেমো অ্যাড চলছে…</div>
+    <div class="big" id="adSimCount">5</div>
+    <div style="font-size:.8rem;opacity:.7">অ্যাড শেষ না হওয়া পর্যন্ত অপেক্ষা করুন</div>
+  </div>
+
+  <!-- Daily Bonus Modal -->
+  <div id="bonusOverlay" class="bonus-overlay">
+    <div class="bonus-card">
+      <div class="bonus-glow"></div>
+      <div class="bonus-body">
+        <div class="bonus-badge"><i class="fas fa-gift"></i> DAILY BONUS</div>
+        <div class="bonus-title">আজকের বোনাস নিন!</div>
+        <div class="bonus-sub" id="bonusSubText">বোনাস নিতে অ্যাড সম্পূর্ণ দেখতে হবে। অ্যাড না দেখলে বোনাস বাতিল হবে।</div>
+        <div class="bonus-amt"><span id="bonusAmt">0</span> <span class="currency">৳</span></div>
+        <div class="bonus-actions">
+          <button id="btnClaimBonus" class="bonus-btn bonus-claim" onclick="claimDailyBonus()"><i class="fas fa-play-circle"></i> Watch Ad & Claim</button>
+          <button id="btnCancelBonus" class="bonus-btn bonus-close" onclick="hideBonus()"><i class="fas fa-times"></i> Cancel (Later)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="header">
+      <div class="top-bar">
+        <div class="user-pill"><img id="u-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><div class="user-info"><h3 id="u-name">...</h3><p id="u-id">...</p></div></div>
+        <button class="support-btn" onclick="openSupport()"><i class="fas fa-headset"></i></button>
+      </div>
+    </div>
+    <div class="balance-card">
+      <div class="bal-title">Total Balance</div>
+      <div class="bal-amt"><span id="u-bal">0.00</span> <span class="currency">৳</span></div>
+      <div class="stats">
+        <div class="stat-box"><h4 id="u-earn">0.00</h4><p>Earned</p></div>
+        <div class="stat-box"><h4 id="u-ref">0</h4><p>Referrals</p></div>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <div id="page-home" class="page-section active">
+      <div class="sec-head"><i class="fas fa-gift"></i> Daily Rewards</div>
+      <div style="padding:0 20px 15px;">
+        <button class="btn-main" onclick="showBonus()" style="background:linear-gradient(135deg,#00b894,#00cec9);"><i class="fas fa-box-open"></i> Open Daily Bonus</button>
+      </div>
+      <div class="sec-head"><i class="fas fa-play-circle"></i> Daily Ads</div>
+      <div id="ad-area" class="ad-grid"></div>
+      <div class="sec-head"><i class="fas fa-tasks"></i> Tasks</div>
+      <div id="task-area" class="task-list"></div>
+    </div>
+
+    <!-- REFERRAL -->
+    <div id="page-referral" class="page-section">
+      <div class="premium-card" style="margin-top:20px">
+        <div class="card-title"><i class="fas fa-link" style="color:#0984e3;"></i> Your Referral Link</div>
+        <p style="font-size:.85rem;color:#555;margin-bottom:12px;font-weight:600;">এই লিংকটি শেয়ার করুন। বন্ধুরা যোগ দিলে আপনি <b id="ref-bonus-txt" style="color:var(--primary);">...</b> পাবেন।</p>
+        <div class="ref-link-box" id="ref-link-text">Loading...</div>
+        <p style="font-size:.75rem;color:#777;margin-bottom:12px;font-weight:600;">রেফারেল কোড: <b id="ref-code" style="user-select:all"></b></p>
+        <div class="flex-btns">
+          <button class="btn-blue" onclick="shareLink()"><i class="fab fa-telegram-plane"></i> শেয়ার করুন</button>
+          <button class="btn-dark" onclick="copyLink()"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+      <div class="premium-card">
+        <div class="card-title"><i class="fas fa-video" style="color:#ff4757;"></i> টিউটোরিয়াল</div>
+        <p style="font-size:.85rem;color:#555;">কাজ বুঝতে ভিডিওটি দেখে নিন।</p>
+        <button class="btn-red" onclick="openTutorial()"><i class="fab fa-youtube"></i> টিউটোরিয়াল ভিডিও দেখুন</button>
+      </div>
+      <span class="logout-link" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> লগআউট</span>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div id="page-leaderboard" class="page-section">
+      <div class="leaderboard-title">🏆 Top 10 Earners</div>
+      <div class="podium-container" id="podium-area"></div>
+      <div class="leader-list" id="leader-list-area"></div>
+    </div>
+
+    <!-- WITHDRAW -->
+    <div id="page-withdraw" class="page-section">
+      <div class="premium-card" style="margin-top:20px">
+        <div class="card-title"><i class="fas fa-wallet" style="color:var(--primary);"></i> Withdraw Funds</div>
+        <div class="input-group"><select id="wd-method"><option value="">Loading Methods...</option></select></div>
+        <div class="input-group"><input type="tel" id="wd-account" placeholder="Account Number (যেমন 01XXXXXXXXX)"></div>
+        <div class="input-group"><input type="number" id="wd-amount" placeholder="Amount" step="0.01"></div>
+        <button id="wd-btn" class="btn-main" onclick="requestWithdraw()"><i class="fas fa-paper-plane"></i> Request Withdraw</button>
+        <div style="font-size:.8rem;color:#ff4757;text-align:center;margin-top:15px;font-weight:700;" id="wd-notice">Minimum withdraw: ...</div>
+      </div>
+      <div class="premium-card">
+        <div class="card-title"><i class="fas fa-clock-rotate-left" style="color:#636e72;"></i> আমার রিকোয়েস্ট</div>
+        <div id="wd-history"><div style="color:#999;font-size:.85rem">কোনো রিকোয়েস্ট নেই</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <i class="fas fa-home active nav-item" onclick="switchTab('home', this)"></i>
+    <i class="fas fa-users nav-item" onclick="switchTab('referral', this)"></i>
+    <i class="fas fa-trophy nav-item" onclick="switchTab('leaderboard', this)"></i>
+    <i class="fas fa-wallet nav-item" onclick="switchTab('withdraw', this)"></i>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
