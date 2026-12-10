@@ -1,7 +1,0 @@
-{
-  "name": "bdt-earning-telegram-miniapp",
-  "version": "1.0.0",
-  "private": true,
-  "engines": { "node": ">=18" },
-  "dependencies": { "firebase-admin": "^13.0.2" }
-}
