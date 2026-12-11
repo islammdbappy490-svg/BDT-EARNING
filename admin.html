@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin Panel - BDT EARNING</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-database-compat.js"></script>
+  <link rel="stylesheet" href="admin.css">
+  <style>
+    .u-row{cursor:pointer}
+    .u-row:active{background:#f3f0ff}
+    .u-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:12px}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;display:none;align-items:flex-end;justify-content:center}
+    .modal-bg.open{display:flex}
+    .modal{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 16px 28px}
+    .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+    .modal-head h3{margin:0;word-break:break-word}
+    .modal-x{background:#eee;border:0;border-radius:50%;width:36px;height:36px;font-size:16px;cursor:pointer;flex:none}
+    .sec{margin:14px 0 6px;font-weight:800;color:var(--primary,#6c5ce7);font-size:14px}
+    .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:13px;background:#f9f9f9;border:1px solid #eee;border-radius:12px;padding:12px}
+    .kv .k{color:#888}
+    .kv .v{word-break:break-all;font-weight:600}
+    .mini-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #e5e5e5;font-size:13px}
+    .adj{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .adj input{flex:1}
+    .adj .btn{width:auto}
+    .raw{background:#1e1e2e;color:#cdd6f4;border-radius:10px;padding:10px;font-size:11px;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto}
+  </style>
+</head>
+<body>
+  <div class="header" style="position:sticky"><i class="fas fa-user-shield"></i> Admin Control Panel
+    <button id="logoutBtn" class="logout hide" onclick="logout()">Logout</button></div>
+  <div id="toast" class="toast">Saved!</div>
+
+  <!-- Login -->
+  <div id="loginBox" class="login-box hide">
+    <div class="card">
+      <h3><i class="fas fa-lock"></i> Admin Login</h3>
+      <div class="form-group"><label>Email</label><input type="email" id="l-email" autocomplete="email"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="l-pass" autocomplete="current-password"></div>
+      <div id="loginErr" class="err"></div>
+      <button class="btn" onclick="login()"><i class="fas fa-sign-in-alt"></i> Login</button>
+    </div>
+  </div>
+
+  <!-- Not admin -->
+  <div id="denied" class="login-box hide">
+    <div class="card">
+      <h3><i class="fas fa-ban"></i> অ্যাডমিন অনুমতি নেই</h3>
+      <p class="muted" style="margin-bottom:10px">এই অ্যাকাউন্টের UID <b>admins</b> নোডে <b>true</b> হিসেবে নেই। নিচের UID টি Firebase Console → Realtime Database → admins-এ key হিসেবে বসান, value হবে <b>true</b>।</p>
+      <input type="text" id="myUid" readonly onclick="this.select()">
+      <button class="btn btn-gray" style="margin-top:12px" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div id="panel" class="container hide">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('settings', this)"><i class="fas fa-cog"></i> General</div>
+      <div class="tab" onclick="switchTab('methods', this)"><i class="fas fa-credit-card"></i> Methods</div>
+      <div class="tab" onclick="switchTab('withdrawals', this)"><i class="fas fa-wallet"></i> Payouts</div>
+      <div class="tab" onclick="switchTab('ads', this)"><i class="fas fa-ad"></i> Ads & Tasks</div>
+      <div class="tab" onclick="switchTab('users', this)"><i class="fas fa-users"></i> Users</div>
+    </div>
+
+    <div id="tab-settings" class="tab-content active">
+      <div class="card">
+        <h3><i class="fas fa-robot"></i> App Details</h3>
+        <div class="form-group"><label class="check"><input type="checkbox" id="demoMode"> Demo Mode (বাস্তব টাকা নয়)</label>
+          <div class="muted">চালু থাকলে অ্যাড সিমুলেশন হয়। বাস্তব টাকার জন্য সার্ভার-ভেরিফিকেশন লাগবে — এখন চালু রাখুন।</div></div>
+        <div class="form-group"><label>Bot Username (@ ছাড়া)</label><input type="text" id="botUsername" placeholder="your_bot"></div>
+        <div class="form-group"><label>Currency Symbol</label><input type="text" id="currencySymbol" placeholder="৳"></div>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-gift"></i> Referral & Bonus</h3>
+        <div class="form-group"><label>Max Single Reward (Rules-এর সীমা)</label><input type="number" step="0.01" id="maxClaim"><div class="muted">কোনো একক রিওয়ার্ড এর চেয়ে বেশি হতে পারবে না।</div></div>
+        <div class="form-group"><label>Daily Bonus Amount</label><input type="number" step="0.01" id="dailyBonusAmount"></div>
+        <div class="form-group"><label>Bonus Per Referral</label><input type="number" step="0.01" id="refBonus"></div>
+        <div class="form-group"><label>Referral Link Style</label>
+          <select id="refLinkStyle">
+            <option value="short">Short name: t.me/বোট/app?startapp=…</option>
+            <option value="main">Main Mini App: t.me/বোট?startapp=…</option>
+          </select>
+          <div class="muted">লিংক পরীক্ষা: <span id="refPreview" style="word-break:break-all"></span></div>
+          <div class="muted">BotFather-এ Mini App-এ short name দিয়ে বানালে প্রথমটা, Main Mini App সেট করলে দ্বিতীয়টা বেছে নিন।</div></div>
+        <div class="form-group"><label>Tutorial Video Link</label><input type="text" id="tutorialLink" placeholder="https://youtube.com/..."></div>
+        <div class="form-group"><label>Support Link</label><input type="text" id="supportLink" placeholder="https://t.me/your_group"></div>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-money-bill-wave"></i> Withdrawal</h3>
+        <div class="form-group"><label>Minimum Withdraw</label><input type="number" step="0.01" id="minWithdraw"></div>
+        <div class="form-group"><label>Withdraw Notice</label><textarea id="withdrawNotice" rows="2"></textarea></div>
+      </div>
+      <button class="btn" onclick="saveSettings()"><i class="fas fa-save"></i> Save General Settings</button>
+    </div>
+
+    <div id="tab-methods" class="tab-content">
+      <div class="card">
+        <h3><i class="fas fa-plus-circle"></i> Add Payment Method</h3>
+        <div class="form-group"><label>Method Name</label><input type="text" id="pmName" maxlength="40" placeholder="bKash"></div>
+        <button class="btn btn-green" onclick="addMethod()"><i class="fas fa-plus"></i> Add</button>
+      </div>
+      <div class="card"><h3><i class="fas fa-list"></i> Methods</h3><div id="methodsList"></div></div>
+    </div>
+
+    <div id="tab-withdrawals" class="tab-content">
+      <div class="card"><h3><i class="fas fa-hourglass-half"></i> Pending Requests</h3><div id="wd-pending">Loading...</div></div>
+      <div class="card"><h3><i class="fas fa-clock-rotate-left"></i> Recent Processed</h3><div id="wd-done"></div></div>
+    </div>
+
+    <div id="tab-ads" class="tab-content">
+      <div class="card">
+        <h3><i class="fas fa-bullhorn"></i> Ad Config</h3>
+        <div class="form-group"><label>Daily Ad Limit (Per Slot)</label><input type="number" id="dailyAdLimit"></div>
+        <div class="form-group"><label>Reward Per Ad</label><input type="number" step="0.01" id="adReward"></div>
+        <div id="adsContainer"></div>
+        <button class="btn" onclick="saveAds()"><i class="fas fa-save"></i> Save Ad Settings</button>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-plus-circle"></i> Add New Task</h3>
+        <div class="form-group"><label>Task Name</label><input type="text" id="taskName" maxlength="60"></div>
+        <div class="form-group"><label>Reward</label><input type="number" step="0.01" id="taskReward"></div>
+        <div class="form-group"><label>Action URL (https://...)</label><input type="text" id="taskUrl"></div>
+        <div class="form-group"><label>Icon URL (optional, https)</label><input type="text" id="taskIcon"></div>
+        <button class="btn btn-green" onclick="addTask()"><i class="fas fa-plus"></i> Add Task</button>
+      </div>
+      <div class="card"><h3><i class="fas fa-list-check"></i> Existing Tasks</h3><div id="tasksList"></div></div>
+    </div>
+
+    <div id="tab-users" class="tab-content">
+      <div class="card">
+        <h3><i class="fas fa-users"></i> Users <span id="userCount" class="muted"></span></h3>
+        <div class="form-group"><input type="text" id="userSearch" placeholder="নাম / ইমেইল / UID খুঁজুন" oninput="renderUsers()"></div>
+        <div class="muted" style="margin-bottom:8px">ইউজারে ট্যাপ করলে পুরো ডিটেইলস ও এডিট অপশন খুলবে।</div>
+        <div id="usersList">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User detail modal -->
+  <div id="userModal" class="modal-bg" onclick="if(event.target===this)closeUser()">
+    <div class="modal" id="userModalBody"></div>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
